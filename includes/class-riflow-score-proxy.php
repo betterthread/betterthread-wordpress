@@ -1,0 +1,122 @@
+<?php
+/**
+ * Host score route for the coaching widget.
+ *
+ * @package RiFlow
+ */
+
+declare(strict_types=1);
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Riflow_Score_Proxy {
+
+	public const REST_NAMESPACE = 'riflow/v1';
+	public const REST_ROUTE     = '/score';
+
+	public function register(): void {
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
+
+	public function register_routes(): void {
+		register_rest_route(
+			self::REST_NAMESPACE,
+			self::REST_ROUTE,
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'handle_score' ),
+				'permission_callback' => array( $this, 'permission_check' ),
+			)
+		);
+	}
+
+	/**
+	 * Public form may call this; require a valid WP REST nonce.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 */
+	public function permission_check( WP_REST_Request $request ): bool {
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+		if ( ! is_string( $nonce ) || $nonce === '' ) {
+			$nonce = $request->get_param( '_wpnonce' );
+		}
+		return is_string( $nonce ) && wp_verify_nonce( $nonce, 'wp_rest' ) !== false;
+	}
+
+	/**
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function handle_score( WP_REST_Request $request ) {
+		if ( ! Riflow_Settings::is_enabled() ) {
+			return new WP_REST_Response(
+				array(
+					'code'    => 'not-configured',
+					'message' => 'RiFlow is not enabled.',
+				),
+				503
+			);
+		}
+
+		$params       = $request->get_json_params();
+		$comment_text = isset( $params['commentText'] ) && is_string( $params['commentText'] ) ? trim( $params['commentText'] ) : '';
+		$context_id   = isset( $params['contextId'] ) ? (string) $params['contextId'] : '';
+
+		if ( $comment_text === '' || $context_id === '' ) {
+			return new WP_REST_Response(
+				array(
+					'code'    => 'invalid-request',
+					'message' => 'commentText and contextId are required.',
+				),
+				400
+			);
+		}
+
+		$post_id = absint( $context_id );
+		$post    = get_post( $post_id );
+		if ( ! $post instanceof WP_Post || $post->post_status !== 'publish' ) {
+			return new WP_REST_Response(
+				array(
+					'code'    => 'invalid-context',
+					'message' => 'Unknown post context.',
+				),
+				400
+			);
+		}
+
+		$context_text = wp_strip_all_tags( $post->post_title . "\n\n" . $post->post_content );
+		$client       = new Riflow_Api_Client();
+		$result       = $client->score_comment(
+			array(
+				'commentText' => $comment_text,
+				'contextText' => $context_text,
+				'contextId'   => (string) $post_id,
+			)
+		);
+
+		if ( ! $result['ok'] || ! is_array( $result['body'] ) ) {
+			$error = $result['error'] ?? array(
+				'code'    => 'api-error',
+				'message' => 'Score request failed.',
+			);
+			$status = $result['status'] > 0 ? $result['status'] : 502;
+			if ( Riflow_Score_Store::is_billing_or_service_error( $error['code'] ?? null ) ) {
+				Riflow_Score_Store::queue_admin_notice(
+					$error['code'] ?? 'api-error',
+					$error['message'] ?? 'Score request failed.'
+				);
+			}
+			return new WP_REST_Response( $error, $status >= 400 ? $status : 502 );
+		}
+
+		Riflow_Score_Store::remember( (string) $post_id, $comment_text, $result['body'] );
+
+		return new WP_REST_Response( $result['body'], 201 );
+	}
+
+	public static function score_url(): string {
+		return rest_url( self::REST_NAMESPACE . self::REST_ROUTE );
+	}
+}

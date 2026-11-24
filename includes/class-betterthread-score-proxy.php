@@ -2,7 +2,7 @@
 /**
  * Host score route for the coaching widget.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,9 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Score_Proxy {
+final class Betterthread_Score_Proxy {
 
-	public const REST_NAMESPACE = 'riflow/v1';
+	public const REST_NAMESPACE = 'betterthread/v1';
 	public const REST_ROUTE     = '/score';
 
 	public function register(): void {
@@ -50,18 +50,18 @@ final class Riflow_Score_Proxy {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function handle_score( WP_REST_Request $request ) {
-		if ( ! Riflow_Settings::is_enabled() ) {
+		if ( ! Betterthread_Settings::is_enabled() ) {
 			return new WP_REST_Response(
 				array(
 					'code'    => 'not-configured',
-					'message' => 'RiFlow is not enabled.',
+					'message' => 'BetterThread is not enabled.',
 				),
 				503
 			);
 		}
 
 		$params       = $request->get_json_params();
-		$comment_text = isset( $params['commentText'] ) && is_string( $params['commentText'] ) ? trim( $params['commentText'] ) : '';
+		$comment_text = isset( $params['commentText'] ) && is_string( $params['commentText'] ) ? Betterthread_Text::plain( $params['commentText'] ) : '';
 		$context_id   = isset( $params['contextId'] ) ? (string) $params['contextId'] : '';
 
 		if ( $comment_text === '' || $context_id === '' ) {
@@ -86,8 +86,8 @@ final class Riflow_Score_Proxy {
 			);
 		}
 
-		$context_text = wp_strip_all_tags( $post->post_title . "\n\n" . $post->post_content );
-		$client       = new Riflow_Api_Client();
+		$context_text = Betterthread_Text::post_context( $post );
+		$client       = new Betterthread_Api_Client();
 		$result       = $client->score_comment(
 			array(
 				'commentText' => $comment_text,
@@ -102,8 +102,8 @@ final class Riflow_Score_Proxy {
 				'message' => 'Score request failed.',
 			);
 			$status = $result['status'] > 0 ? $result['status'] : 502;
-			if ( Riflow_Score_Store::is_billing_or_service_error( $error['code'] ?? null ) ) {
-				Riflow_Score_Store::queue_admin_notice(
+			if ( Betterthread_Score_Store::is_billing_or_service_error( $error['code'] ?? null ) ) {
+				Betterthread_Score_Store::queue_admin_notice(
 					$error['code'] ?? 'api-error',
 					$error['message'] ?? 'Score request failed.'
 				);
@@ -111,7 +111,7 @@ final class Riflow_Score_Proxy {
 			return new WP_REST_Response( $error, $status >= 400 ? $status : 502 );
 		}
 
-		Riflow_Score_Store::remember( (string) $post_id, $comment_text, $result['body'] );
+		Betterthread_Score_Store::remember( (string) $post_id, $comment_text, $result['body'] );
 
 		return new WP_REST_Response( $result['body'], 201 );
 	}

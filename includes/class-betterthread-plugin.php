@@ -2,7 +2,7 @@
 /**
  * Plugin bootstrap.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Plugin {
+final class Betterthread_Plugin {
 
 	private static ?self $instance = null;
 
@@ -23,12 +23,13 @@ final class Riflow_Plugin {
 	}
 
 	public function init(): void {
-		( new Riflow_Score_Proxy() )->register();
-		( new Riflow_Comment_Hooks() )->register();
-		( new Riflow_Frontend() )->register();
+		( new Betterthread_Score_Proxy() )->register();
+		( new Betterthread_Comment_Hooks() )->register();
+		( new Betterthread_Comment_Index() )->register();
+		( new Betterthread_Frontend() )->register();
 
 		if ( is_admin() ) {
-			( new Riflow_Admin() )->register();
+			( new Betterthread_Admin() )->register();
 		}
 	}
 }

@@ -2,7 +2,7 @@
 /**
  * Enqueue and mount the coaching widget on native comment forms.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,14 +11,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Frontend {
+final class Betterthread_Frontend {
 
 	public function register(): void {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
 	}
 
 	public function enqueue(): void {
-		if ( ! Riflow_Settings::is_enabled() ) {
+		if ( ! Betterthread_Settings::is_enabled() ) {
 			return;
 		}
 		if ( ! is_singular() || ! comments_open() ) {
@@ -30,33 +30,39 @@ final class Riflow_Frontend {
 			return;
 		}
 
-		$handle = 'riflow-widget';
+		$handle = 'betterthread-widget';
+		wp_enqueue_style(
+			'betterthread-frontend',
+			BETTERTHREAD_PLUGIN_URL . 'assets/css/frontend.css',
+			array(),
+			BETTERTHREAD_VERSION
+		);
 		wp_enqueue_style(
 			$handle,
-			RIFLOW_PLUGIN_URL . 'assets/widget/riflow-widget.css',
-			array(),
-			RIFLOW_VERSION
+			BETTERTHREAD_PLUGIN_URL . 'assets/widget/betterthread-widget.css',
+			array( 'betterthread-frontend' ),
+			BETTERTHREAD_VERSION
 		);
 		wp_enqueue_script(
 			$handle,
-			RIFLOW_PLUGIN_URL . 'assets/widget/riflow-widget.js',
+			BETTERTHREAD_PLUGIN_URL . 'assets/widget/betterthread-widget.js',
 			array(),
-			RIFLOW_VERSION,
+			BETTERTHREAD_VERSION,
 			true
 		);
 		wp_enqueue_script(
-			'riflow-mount',
-			RIFLOW_PLUGIN_URL . 'assets/js/riflow-mount.js',
+			'betterthread-mount',
+			BETTERTHREAD_PLUGIN_URL . 'assets/js/betterthread-mount.js',
 			array( $handle ),
-			RIFLOW_VERSION,
+			BETTERTHREAD_VERSION,
 			true
 		);
 
 		wp_localize_script(
-			'riflow-mount',
-			'riflowMount',
+			'betterthread-mount',
+			'betterthreadMount',
 			array(
-				'scoreUrl'  => Riflow_Score_Proxy::score_url(),
+				'scoreUrl'  => Betterthread_Score_Proxy::score_url(),
 				'contextId' => (string) $post_id,
 				'nonce'     => wp_create_nonce( 'wp_rest' ),
 				'form'      => '#commentform',

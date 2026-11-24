@@ -2,7 +2,7 @@
 /**
  * Short-lived score cache and comment meta helpers.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,13 +11,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Score_Store {
+final class Betterthread_Score_Store {
 
-	public const META_OUTCOME     = '_riflow_outcome';
-	public const META_ENFORCEMENT = '_riflow_enforcement';
-	public const META_CRITERIA    = '_riflow_criteria';
+	public const META_OUTCOME     = '_betterthread_outcome';
+	public const META_ENFORCEMENT = '_betterthread_enforcement';
+	public const META_CRITERIA    = '_betterthread_criteria';
 	public const TRANSIENT_TTL    = 15 * MINUTE_IN_SECONDS;
-	public const NOTICE_OPTION    = 'riflow_admin_notices';
+	public const NOTICE_OPTION    = 'betterthread_admin_notices';
 
 	/**
 	 * @param array<string,mixed> $score Score response body.
@@ -117,6 +117,6 @@ final class Riflow_Score_Store {
 
 	private static function transient_key( string $context_id, string $comment_text ): string {
 		$hash = md5( (string) get_current_blog_id() . '|' . $context_id . '|' . $comment_text );
-		return 'riflow_score_' . $hash;
+		return 'betterthread_score_' . $hash;
 	}
 }

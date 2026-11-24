@@ -1,8 +1,8 @@
 <?php
 /**
- * HTTP client for the RiFlow /v1 customer API.
+ * HTTP client for the BetterThread /v1 customer API.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,14 +11,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Api_Client {
+final class Betterthread_Api_Client {
 
 	private string $base_url;
 	private string $api_key;
 
 	public function __construct( ?string $base_url = null, ?string $api_key = null ) {
-		$this->base_url = $base_url ?? Riflow_Settings::api_base_url();
-		$this->api_key  = $api_key ?? Riflow_Settings::api_key();
+		$this->base_url = $base_url ?? Betterthread_Settings::api_base_url();
+		$this->api_key  = $api_key ?? Betterthread_Settings::api_key();
 	}
 
 	/**
@@ -34,6 +34,25 @@ final class Riflow_Api_Client {
 	 */
 	public function score_comment( array $body ): array {
 		return $this->request( 'POST', '/v1/comments/score', $body );
+	}
+
+	/**
+	 * Add or replace an indexed comment. Empty body on success.
+	 *
+	 * @param array{commentText:string,contextText:string,contextId:string} $body
+	 * @return array{ok:bool,status:int,body:?array<string,mixed>,error:?array{code?:string,message?:string}}
+	 */
+	public function put_comment( string $comment_id, array $body ): array {
+		return $this->request( 'PUT', '/v1/comments/' . rawurlencode( $comment_id ), $body );
+	}
+
+	/**
+	 * Remove an indexed comment. 204 when it is gone, including when it was never indexed.
+	 *
+	 * @return array{ok:bool,status:int,body:?array<string,mixed>,error:?array{code?:string,message?:string}}
+	 */
+	public function delete_comment( string $comment_id ): array {
+		return $this->request( 'DELETE', '/v1/comments/' . rawurlencode( $comment_id ) );
 	}
 
 	/**

@@ -1,5 +1,6 @@
 import { postScore, type HostError } from "./check.ts";
 import { ensureStyles } from "./styles.ts";
+import { submitNativeForm } from "./submit-form.ts";
 import { decideView, type ScoreResponse } from "./view.ts";
 
 export type MountOptions = {
@@ -40,19 +41,99 @@ export function mount(options: MountOptions): MountHandle {
   ensureStyles();
   const elements = resolveElements(options);
   const root = elements.root;
+  const useNativeSubmit = Boolean(elements.form);
   root.className = "comment-coach";
   root.setAttribute("aria-live", "polite");
 
   let busy = false;
   let bypassCheck = false;
+  let externalActions: HTMLElement[] = [];
+  /** Comment text last sent to score. Post anyway may only publish this snapshot. */
+  let scoredCommentText: string | null = null;
+  const editorListenRoot = resolveEditorListenRoot(elements);
+
+  const currentCommentText = (): string =>
+    readCommentText(elements, findEditables(elements));
+
+  const postAnywayButtons = (): HTMLButtonElement[] => {
+    const found: HTMLButtonElement[] = [];
+    for (const el of externalActions) {
+      if (
+        el instanceof HTMLButtonElement &&
+        el.classList.contains("comment-coach-post-anyway")
+      ) {
+        found.push(el);
+      }
+    }
+    for (const el of root.querySelectorAll(".comment-coach-post-anyway")) {
+      if (el instanceof HTMLButtonElement && !found.includes(el)) {
+        found.push(el);
+      }
+    }
+    return found;
+  };
+
+  const setPostAnywayEnabled = (enabled: boolean): void => {
+    for (const button of postAnywayButtons()) {
+      button.disabled = !enabled;
+      button.setAttribute("aria-disabled", enabled ? "false" : "true");
+    }
+  };
+
+  const syncPostAnywayEnabled = (): void => {
+    const enabled =
+      !busy &&
+      scoredCommentText !== null &&
+      currentCommentText() === scoredCommentText;
+    setPostAnywayEnabled(enabled);
+    if (
+      scoredCommentText !== null &&
+      !enabled &&
+      currentCommentText() !== scoredCommentText
+    ) {
+      for (const node of root.querySelectorAll(
+        ".comment-coach-messages, .comment-coach-similar",
+      )) {
+        node.remove();
+      }
+    }
+  };
 
   const setBusy = (next: boolean): void => {
     busy = next;
     root.dataset.busy = next ? "true" : "false";
+    syncPostAnywayEnabled();
   };
 
   const clearUi = (): void => {
+    for (const el of externalActions) {
+      el.remove();
+    }
+    externalActions = [];
     root.replaceChildren();
+  };
+
+  /**
+   * Jetpack (and similar) mount a contenteditable after us and often do not
+   * mirror keystrokes into the textarea. Capture any editor activity.
+   */
+  const onEditorActivity = (event: Event): void => {
+    if (scoredCommentText === null || busy) {
+      return;
+    }
+    if (!isCommentEditorTarget(event.target, elements)) {
+      return;
+    }
+
+    // Disable immediately so the control never looks usable mid-edit.
+    setPostAnywayEnabled(false);
+
+    const sync = (): void => {
+      syncPostAnywayEnabled();
+    };
+    queueMicrotask(sync);
+    // Jetpack sometimes updates the field after the current task.
+    setTimeout(sync, 0);
   };
 
   const renderWaiting = (): void => {
@@ -63,14 +144,19 @@ export function mount(options: MountOptions): MountHandle {
     root.appendChild(status);
   };
 
-  const renderDecision = (response: ScoreResponse): boolean => {
+  const renderDecision = (
+    response: ScoreResponse,
+    scoredText: string,
+  ): boolean => {
     const view = decideView(response);
     if (view.silent) {
       clearUi();
+      scoredCommentText = scoredText;
       return true;
     }
 
     clearUi();
+    scoredCommentText = scoredText;
     if (view.showMessages && view.messages.length > 0) {
       const list = document.createElement("ul");
       list.className = "comment-coach-messages";
@@ -96,10 +182,12 @@ export function mount(options: MountOptions): MountHandle {
       }
     }
 
-    if (view.showPostAgain || view.showPostAnyway) {
+    // Native form submit already re-scores; Post again only for onPost hosts.
+    const showPostAgain = view.showPostAgain && !useNativeSubmit;
+    if (showPostAgain || view.showPostAnyway) {
       const actions = document.createElement("div");
       actions.className = "comment-coach-actions";
-      if (view.showPostAgain) {
+      if (showPostAgain) {
         const again = document.createElement("button");
         again.type = "button";
         again.className = "comment-coach-post-again";
@@ -117,16 +205,38 @@ export function mount(options: MountOptions): MountHandle {
         anyway.addEventListener("click", () => {
           void acceptPost();
         });
-        actions.appendChild(anyway);
+        const placed =
+          useNativeSubmit && elements.form
+            ? placeBesideSubmit(elements.form, anyway)
+            : false;
+        if (placed) {
+          externalActions.push(anyway);
+        } else {
+          actions.appendChild(anyway);
+        }
       }
-      root.appendChild(actions);
+      if (actions.childNodes.length > 0) {
+        root.appendChild(actions);
+      }
     }
 
     return false;
   };
 
   const acceptPost = async (): Promise<void> => {
+    // Post anyway is only valid for the text that produced the warning.
+    if (scoredCommentText !== null) {
+      const current = currentCommentText();
+      if (current !== scoredCommentText) {
+        setPostAnywayEnabled(false);
+        scoredCommentText = null;
+        void runCheck();
+        return;
+      }
+      writeCommentText(elements, findEditables(elements), scoredCommentText);
+    }
     const comment = elements.textarea.value;
+    scoredCommentText = null;
     if (options.onPost) {
       clearUi();
       await options.onPost(comment);
@@ -138,17 +248,20 @@ export function mount(options: MountOptions): MountHandle {
     }
     bypassCheck = true;
     clearUi();
-    elements.form.submit();
+    submitNativeForm(elements.form);
   };
 
   const runCheck = async (): Promise<void> => {
     if (busy) {
       return;
     }
-    const comment = elements.textarea.value.trim();
+    const comment = currentCommentText();
     if (!comment) {
       return;
     }
+    // Keep the hidden textarea aligned with the visible editor for submit.
+    // Do not rewrite contenteditable here — Jetpack owns that DOM.
+    elements.textarea.value = comment;
     setBusy(true);
     renderWaiting();
     let token: string | undefined;
@@ -168,6 +281,7 @@ export function mount(options: MountOptions): MountHandle {
     });
     setBusy(false);
     if (!result.ok) {
+      scoredCommentText = null;
       clearUi();
       renderPostButton();
       if (result.error) {
@@ -179,7 +293,7 @@ export function mount(options: MountOptions): MountHandle {
       commentText: comment,
       contextId: options.contextId,
     });
-    if (renderDecision(result.response)) {
+    if (renderDecision(result.response, comment)) {
       await acceptPost();
     }
   };
@@ -207,6 +321,17 @@ export function mount(options: MountOptions): MountHandle {
     root.appendChild(postButton);
   };
 
+  const editorActivityEvents = [
+    "beforeinput",
+    "input",
+    "keyup",
+    "paste",
+    "cut",
+  ] as const;
+  for (const name of editorActivityEvents) {
+    editorListenRoot.addEventListener(name, onEditorActivity, true);
+  }
+
   if (options.onPost) {
     renderPostButton();
   } else if (elements.form) {
@@ -215,10 +340,13 @@ export function mount(options: MountOptions): MountHandle {
 
   return {
     unmount() {
+      for (const name of editorActivityEvents) {
+        editorListenRoot.removeEventListener(name, onEditorActivity, true);
+      }
       if (elements.form) {
         elements.form.removeEventListener("submit", onSubmit);
       }
-      root.replaceChildren();
+      clearUi();
       root.remove();
     },
   };
@@ -292,4 +420,129 @@ function resolveSimilarUrl(
     return template(id);
   }
   return template.replaceAll("{id}", encodeURIComponent(id));
+}
+
+function findNativeSubmit(form: HTMLFormElement): HTMLElement | undefined {
+  const controls = Array.from(form.elements);
+  for (const control of controls) {
+    if (!(control instanceof HTMLElement)) {
+      continue;
+    }
+    if (control instanceof HTMLInputElement && control.type === "submit") {
+      return control;
+    }
+    if (control instanceof HTMLButtonElement) {
+      const type = control.type || "submit";
+      if (type === "submit") {
+        return control;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Place the action immediately before the form's submit control. */
+function placeBesideSubmit(
+  form: HTMLFormElement,
+  action: HTMLElement,
+): boolean {
+  const submit = findNativeSubmit(form);
+  if (!submit) {
+    return false;
+  }
+  submit.insertAdjacentElement("beforebegin", action);
+  return true;
+}
+
+function resolveEditorListenRoot(elements: ResolvedElements): EventTarget {
+  return (
+    elements.form ??
+    elements.textarea.closest(".jetpack-comments") ??
+    elements.textarea.parentElement ??
+    elements.textarea
+  );
+}
+
+function findEditables(elements: ResolvedElements): HTMLElement[] {
+  const scope =
+    elements.form ??
+    elements.textarea.closest(".jetpack-comments") ??
+    elements.textarea.parentElement;
+  if (!scope) {
+    return [];
+  }
+  return Array.from(
+    scope.querySelectorAll(
+      '[contenteditable="true"], [contenteditable=""], [role="textbox"]',
+    ),
+  ).filter((node): node is HTMLElement => {
+    if (!(node instanceof HTMLElement)) {
+      return false;
+    }
+    if (node === elements.textarea) {
+      return false;
+    }
+    return node.isContentEditable || node.getAttribute("role") === "textbox";
+  });
+}
+
+function isCommentEditorTarget(
+  target: EventTarget | null,
+  elements: ResolvedElements,
+): boolean {
+  if (!(target instanceof Node)) {
+    return false;
+  }
+  if (target === elements.textarea || elements.textarea.contains(target)) {
+    return true;
+  }
+  const scope =
+    elements.form ??
+    elements.textarea.closest(".jetpack-comments") ??
+    elements.textarea.parentElement;
+  if (!scope?.contains(target)) {
+    return false;
+  }
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable || target.getAttribute("role") === "textbox") {
+    return true;
+  }
+  return Boolean(
+    target.closest(
+      '[contenteditable="true"], [contenteditable=""], [role="textbox"]',
+    ),
+  );
+}
+
+function readCommentText(
+  elements: ResolvedElements,
+  editables: HTMLElement[],
+): string {
+  if (editables.length > 0) {
+    const fromEditor = editables
+      .map((node) => (node.innerText ?? node.textContent ?? "").trim())
+      .filter((text) => text.length > 0)
+      .join("\n")
+      .trim();
+    if (fromEditor.length > 0) {
+      return fromEditor;
+    }
+  }
+  return elements.textarea.value.trim();
+}
+
+function writeCommentText(
+  elements: ResolvedElements,
+  editables: HTMLElement[],
+  text: string,
+): void {
+  elements.textarea.value = text;
+  for (const editable of editables) {
+    if (editable.getAttribute("role") === "textbox" && !editable.isContentEditable) {
+      continue;
+    }
+    editable.textContent = text;
+  }
 }

@@ -10,8 +10,8 @@
   }
 
   ready(function () {
-    var cfg = window.riflowMount;
-    if (!cfg || !window.RiFlowWidget || typeof window.RiFlowWidget.mount !== "function") {
+    var cfg = window.betterthreadMount;
+    if (!cfg || !window.BetterThreadWidget || typeof window.BetterThreadWidget.mount !== "function") {
       return;
     }
     if (!document.querySelector(cfg.form) || !document.querySelector(cfg.textarea)) {
@@ -19,7 +19,7 @@
     }
 
     var originalFetch = window.fetch.bind(window);
-    window.RiFlowWidget.mount({
+    window.BetterThreadWidget.mount({
       form: cfg.form,
       textarea: cfg.textarea,
       scoreUrl: cfg.scoreUrl,

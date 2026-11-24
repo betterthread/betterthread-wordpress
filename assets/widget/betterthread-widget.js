@@ -1,5 +1,5 @@
 "use strict";
-var RiFlowWidget = (() => {
+var BetterThreadWidget = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -103,7 +103,9 @@ var RiFlowWidget = (() => {
   font-family: var(--comment-coach-font);
   font-size: 0.95rem;
   line-height: 1.5;
+  box-sizing: border-box;
   margin-top: var(--comment-coach-space);
+  padding: var(--comment-coach-space) 1rem;
 }
 
 .comment-coach-status {
@@ -160,6 +162,14 @@ var RiFlowWidget = (() => {
 .comment-coach-post-anyway {
   border-color: var(--comment-coach-danger);
   color: var(--comment-coach-danger);
+  margin-inline-end: 0.5rem;
+}
+
+.comment-coach-post-anyway:disabled,
+.comment-coach-post-anyway[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .comment-coach-similar {
@@ -187,6 +197,18 @@ var RiFlowWidget = (() => {
     style.id = STYLE_ID;
     style.textContent = CSS;
     document.head.appendChild(style);
+  }
+
+  // packages/widget/src/submit-form.ts
+  function submitNativeForm(form) {
+    const proto = Object.getPrototypeOf(form);
+    if (proto && typeof proto.requestSubmit === "function") {
+      proto.requestSubmit.call(form);
+      return;
+    }
+    if (proto && typeof proto.submit === "function") {
+      proto.submit.call(form);
+    }
   }
 
   // packages/widget/src/view.ts
@@ -254,16 +276,71 @@ var RiFlowWidget = (() => {
     ensureStyles();
     const elements = resolveElements(options);
     const root = elements.root;
+    const useNativeSubmit = Boolean(elements.form);
     root.className = "comment-coach";
     root.setAttribute("aria-live", "polite");
     let busy = false;
     let bypassCheck = false;
+    let externalActions = [];
+    let scoredCommentText = null;
+    const editorListenRoot = resolveEditorListenRoot(elements);
+    const currentCommentText = () => readCommentText(elements, findEditables(elements));
+    const postAnywayButtons = () => {
+      const found = [];
+      for (const el of externalActions) {
+        if (el instanceof HTMLButtonElement && el.classList.contains("comment-coach-post-anyway")) {
+          found.push(el);
+        }
+      }
+      for (const el of root.querySelectorAll(".comment-coach-post-anyway")) {
+        if (el instanceof HTMLButtonElement && !found.includes(el)) {
+          found.push(el);
+        }
+      }
+      return found;
+    };
+    const setPostAnywayEnabled = (enabled) => {
+      for (const button of postAnywayButtons()) {
+        button.disabled = !enabled;
+        button.setAttribute("aria-disabled", enabled ? "false" : "true");
+      }
+    };
+    const syncPostAnywayEnabled = () => {
+      const enabled = !busy && scoredCommentText !== null && currentCommentText() === scoredCommentText;
+      setPostAnywayEnabled(enabled);
+      if (scoredCommentText !== null && !enabled && currentCommentText() !== scoredCommentText) {
+        for (const node of root.querySelectorAll(
+          ".comment-coach-messages, .comment-coach-similar"
+        )) {
+          node.remove();
+        }
+      }
+    };
     const setBusy = (next) => {
       busy = next;
       root.dataset.busy = next ? "true" : "false";
+      syncPostAnywayEnabled();
     };
     const clearUi = () => {
+      for (const el of externalActions) {
+        el.remove();
+      }
+      externalActions = [];
       root.replaceChildren();
+    };
+    const onEditorActivity = (event) => {
+      if (scoredCommentText === null || busy) {
+        return;
+      }
+      if (!isCommentEditorTarget(event.target, elements)) {
+        return;
+      }
+      setPostAnywayEnabled(false);
+      const sync = () => {
+        syncPostAnywayEnabled();
+      };
+      queueMicrotask(sync);
+      setTimeout(sync, 0);
     };
     const renderWaiting = () => {
       clearUi();
@@ -272,13 +349,15 @@ var RiFlowWidget = (() => {
       status.textContent = "Checking your comment\u2026";
       root.appendChild(status);
     };
-    const renderDecision = (response) => {
+    const renderDecision = (response, scoredText) => {
       const view = decideView(response);
       if (view.silent) {
         clearUi();
+        scoredCommentText = scoredText;
         return true;
       }
       clearUi();
+      scoredCommentText = scoredText;
       if (view.showMessages && view.messages.length > 0) {
         const list = document.createElement("ul");
         list.className = "comment-coach-messages";
@@ -300,10 +379,11 @@ var RiFlowWidget = (() => {
           root.appendChild(link);
         }
       }
-      if (view.showPostAgain || view.showPostAnyway) {
+      const showPostAgain = view.showPostAgain && !useNativeSubmit;
+      if (showPostAgain || view.showPostAnyway) {
         const actions = document.createElement("div");
         actions.className = "comment-coach-actions";
-        if (view.showPostAgain) {
+        if (showPostAgain) {
           const again = document.createElement("button");
           again.type = "button";
           again.className = "comment-coach-post-again";
@@ -321,14 +401,32 @@ var RiFlowWidget = (() => {
           anyway.addEventListener("click", () => {
             void acceptPost();
           });
-          actions.appendChild(anyway);
+          const placed = useNativeSubmit && elements.form ? placeBesideSubmit(elements.form, anyway) : false;
+          if (placed) {
+            externalActions.push(anyway);
+          } else {
+            actions.appendChild(anyway);
+          }
         }
-        root.appendChild(actions);
+        if (actions.childNodes.length > 0) {
+          root.appendChild(actions);
+        }
       }
       return false;
     };
     const acceptPost = async () => {
+      if (scoredCommentText !== null) {
+        const current = currentCommentText();
+        if (current !== scoredCommentText) {
+          setPostAnywayEnabled(false);
+          scoredCommentText = null;
+          void runCheck();
+          return;
+        }
+        writeCommentText(elements, findEditables(elements), scoredCommentText);
+      }
       const comment = elements.textarea.value;
+      scoredCommentText = null;
       if (options.onPost) {
         clearUi();
         await options.onPost(comment);
@@ -340,16 +438,17 @@ var RiFlowWidget = (() => {
       }
       bypassCheck = true;
       clearUi();
-      elements.form.submit();
+      submitNativeForm(elements.form);
     };
     const runCheck = async () => {
       if (busy) {
         return;
       }
-      const comment = elements.textarea.value.trim();
+      const comment = currentCommentText();
       if (!comment) {
         return;
       }
+      elements.textarea.value = comment;
       setBusy(true);
       renderWaiting();
       let token;
@@ -369,6 +468,7 @@ var RiFlowWidget = (() => {
       });
       setBusy(false);
       if (!result.ok) {
+        scoredCommentText = null;
         clearUi();
         renderPostButton();
         if (result.error) {
@@ -380,7 +480,7 @@ var RiFlowWidget = (() => {
         commentText: comment,
         contextId: options.contextId
       });
-      if (renderDecision(result.response)) {
+      if (renderDecision(result.response, comment)) {
         await acceptPost();
       }
     };
@@ -405,6 +505,16 @@ var RiFlowWidget = (() => {
       });
       root.appendChild(postButton);
     };
+    const editorActivityEvents = [
+      "beforeinput",
+      "input",
+      "keyup",
+      "paste",
+      "cut"
+    ];
+    for (const name of editorActivityEvents) {
+      editorListenRoot.addEventListener(name, onEditorActivity, true);
+    }
     if (options.onPost) {
       renderPostButton();
     } else if (elements.form) {
@@ -412,10 +522,13 @@ var RiFlowWidget = (() => {
     }
     return {
       unmount() {
+        for (const name of editorActivityEvents) {
+          editorListenRoot.removeEventListener(name, onEditorActivity, true);
+        }
         if (elements.form) {
           elements.form.removeEventListener("submit", onSubmit);
         }
-        root.replaceChildren();
+        clearUi();
         root.remove();
       }
     };
@@ -470,6 +583,95 @@ var RiFlowWidget = (() => {
       return template(id);
     }
     return template.replaceAll("{id}", encodeURIComponent(id));
+  }
+  function findNativeSubmit(form) {
+    const controls = Array.from(form.elements);
+    for (const control of controls) {
+      if (!(control instanceof HTMLElement)) {
+        continue;
+      }
+      if (control instanceof HTMLInputElement && control.type === "submit") {
+        return control;
+      }
+      if (control instanceof HTMLButtonElement) {
+        const type = control.type || "submit";
+        if (type === "submit") {
+          return control;
+        }
+      }
+    }
+    return void 0;
+  }
+  function placeBesideSubmit(form, action) {
+    const submit = findNativeSubmit(form);
+    if (!submit) {
+      return false;
+    }
+    submit.insertAdjacentElement("beforebegin", action);
+    return true;
+  }
+  function resolveEditorListenRoot(elements) {
+    return elements.form ?? elements.textarea.closest(".jetpack-comments") ?? elements.textarea.parentElement ?? elements.textarea;
+  }
+  function findEditables(elements) {
+    const scope = elements.form ?? elements.textarea.closest(".jetpack-comments") ?? elements.textarea.parentElement;
+    if (!scope) {
+      return [];
+    }
+    return Array.from(
+      scope.querySelectorAll(
+        '[contenteditable="true"], [contenteditable=""], [role="textbox"]'
+      )
+    ).filter((node) => {
+      if (!(node instanceof HTMLElement)) {
+        return false;
+      }
+      if (node === elements.textarea) {
+        return false;
+      }
+      return node.isContentEditable || node.getAttribute("role") === "textbox";
+    });
+  }
+  function isCommentEditorTarget(target, elements) {
+    if (!(target instanceof Node)) {
+      return false;
+    }
+    if (target === elements.textarea || elements.textarea.contains(target)) {
+      return true;
+    }
+    const scope = elements.form ?? elements.textarea.closest(".jetpack-comments") ?? elements.textarea.parentElement;
+    if (!scope?.contains(target)) {
+      return false;
+    }
+    if (!(target instanceof HTMLElement)) {
+      return false;
+    }
+    if (target.isContentEditable || target.getAttribute("role") === "textbox") {
+      return true;
+    }
+    return Boolean(
+      target.closest(
+        '[contenteditable="true"], [contenteditable=""], [role="textbox"]'
+      )
+    );
+  }
+  function readCommentText(elements, editables) {
+    if (editables.length > 0) {
+      const fromEditor = editables.map((node) => (node.innerText ?? node.textContent ?? "").trim()).filter((text) => text.length > 0).join("\n").trim();
+      if (fromEditor.length > 0) {
+        return fromEditor;
+      }
+    }
+    return elements.textarea.value.trim();
+  }
+  function writeCommentText(elements, editables, text) {
+    elements.textarea.value = text;
+    for (const editable of editables) {
+      if (editable.getAttribute("role") === "textbox" && !editable.isContentEditable) {
+        continue;
+      }
+      editable.textContent = text;
+    }
   }
   return __toCommonJS(index_exports);
 })();

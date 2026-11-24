@@ -14,7 +14,9 @@ const CSS = `
   font-family: var(--comment-coach-font);
   font-size: 0.95rem;
   line-height: 1.5;
+  box-sizing: border-box;
   margin-top: var(--comment-coach-space);
+  padding: var(--comment-coach-space) 1rem;
 }
 
 .comment-coach-status {
@@ -71,6 +73,14 @@ const CSS = `
 .comment-coach-post-anyway {
   border-color: var(--comment-coach-danger);
   color: var(--comment-coach-danger);
+  margin-inline-end: 0.5rem;
+}
+
+.comment-coach-post-anyway:disabled,
+.comment-coach-post-anyway[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .comment-coach-similar {

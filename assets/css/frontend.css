@@ -1,0 +1,10 @@
+/**
+ * Pad only the coaching block. Jetpack Comments resets padding on descendants
+ * of the editor, so the form-level inset is left to the theme / Jetpack.
+ */
+.jetpack-comments .comment-coach,
+.comment-form .comment-coach,
+#commentform .comment-coach {
+  box-sizing: border-box;
+  padding: 0.75rem 1rem !important;
+}

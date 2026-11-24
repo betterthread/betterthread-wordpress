@@ -2,7 +2,7 @@
 /**
  * Server-side scoring on native comment submit.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Comment_Hooks {
+final class Betterthread_Comment_Hooks {
 
 	/** @var array<string,mixed>|null */
 	private ?array $pending_score = null;
@@ -33,24 +33,25 @@ final class Riflow_Comment_Hooks {
 		$this->pending_score       = null;
 		$this->hold_for_moderation = false;
 
-		if ( ! Riflow_Settings::is_enabled() ) {
+		if ( ! Betterthread_Settings::is_enabled() ) {
 			return $commentdata;
 		}
 
-		$content = isset( $commentdata['comment_content'] ) ? trim( (string) $commentdata['comment_content'] ) : '';
+		// wp_new_comment() passes slashed data into this filter. The widget score was not slashed.
+		$content = isset( $commentdata['comment_content'] ) ? Betterthread_Text::plain( wp_unslash( (string) $commentdata['comment_content'] ) ) : '';
 		$post_id = isset( $commentdata['comment_post_ID'] ) ? absint( $commentdata['comment_post_ID'] ) : 0;
 		if ( $content === '' || $post_id <= 0 ) {
 			return $commentdata;
 		}
 
-		$score = Riflow_Score_Store::recall( (string) $post_id, $content );
+		$score = Betterthread_Score_Store::recall( (string) $post_id, $content );
 		if ( null === $score ) {
 			$post = get_post( $post_id );
 			if ( ! $post instanceof WP_Post ) {
 				return $commentdata;
 			}
-			$context_text = wp_strip_all_tags( $post->post_title . "\n\n" . $post->post_content );
-			$client       = new Riflow_Api_Client();
+			$context_text = Betterthread_Text::post_context( $post );
+			$client       = new Betterthread_Api_Client();
 			$result       = $client->score_comment(
 				array(
 					'commentText' => $content,
@@ -64,7 +65,7 @@ final class Riflow_Comment_Hooks {
 					'code'    => 'api-error',
 					'message' => 'Score request failed on submit.',
 				);
-				Riflow_Score_Store::queue_admin_notice(
+				Betterthread_Score_Store::queue_admin_notice(
 					$error['code'] ?? 'api-error',
 					$error['message'] ?? 'Score request failed on submit.'
 				);
@@ -75,7 +76,7 @@ final class Riflow_Comment_Hooks {
 		}
 
 		$this->pending_score = $score;
-		Riflow_Score_Store::forget( (string) $post_id, $content );
+		Betterthread_Score_Store::forget( (string) $post_id, $content );
 
 		$enforcement = isset( $score['enforcement'] ) ? (string) $score['enforcement'] : 'shadow';
 		$outcome     = isset( $score['outcome'] ) ? (string) $score['outcome'] : 'passed';
@@ -106,7 +107,7 @@ final class Riflow_Comment_Hooks {
 		if ( null === $this->pending_score ) {
 			return;
 		}
-		Riflow_Score_Store::save_comment_meta( $comment_id, $this->pending_score );
+		Betterthread_Score_Store::save_comment_meta( $comment_id, $this->pending_score );
 		$this->pending_score       = null;
 		$this->hold_for_moderation = false;
 	}

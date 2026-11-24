@@ -2,7 +2,7 @@
 /**
  * Plugin settings stored in options.
  *
- * @package RiFlow
+ * @package BetterThread
  */
 
 declare(strict_types=1);
@@ -11,9 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Riflow_Settings {
+final class Betterthread_Settings {
 
-	public const OPTION_KEY = 'riflow_settings';
+	public const OPTION_KEY = 'betterthread_settings';
 
 	/**
 	 * @return array{enabled:bool,api_key:string,api_base_url:string}

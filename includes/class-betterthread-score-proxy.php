@@ -54,7 +54,7 @@ final class Betterthread_Score_Proxy {
 			return new WP_REST_Response(
 				array(
 					'code'    => 'not-configured',
-					'message' => 'BetterThread is not enabled.',
+					'message' => 'The Better Thread is not enabled.',
 				),
 				503
 			);

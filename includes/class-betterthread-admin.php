@@ -37,8 +37,8 @@ final class Betterthread_Admin {
 
 	public function add_menu(): void {
 		add_options_page(
-			__( 'BetterThread Comment Scoring', 'betterthread' ),
-			__( 'BetterThread Comment Scoring', 'betterthread' ),
+			__( 'The Better Thread Comment Scoring', 'betterthread' ),
+			__( 'The Better Thread Comment Scoring', 'betterthread' ),
 			'manage_options',
 			'betterthread',
 			array( $this, 'render_settings_page' )
@@ -76,8 +76,8 @@ final class Betterthread_Admin {
 		}
 		?>
 		<div class="wrap betterthread-settings">
-			<h1><?php echo esc_html__( 'BetterThread Comment Scoring', 'betterthread' ); ?></h1>
-			<p><?php echo esc_html__( 'Score and coach native WordPress comments. Paste your site API key from the BetterThread portal. Plan limits are enforced by the BetterThread service, not this plugin.', 'betterthread' ); ?></p>
+			<h1><?php echo esc_html__( 'The Better Thread Comment Scoring', 'betterthread' ); ?></h1>
+			<p><?php echo esc_html__( 'Score and coach native WordPress comments. Paste your site API key from The Better Thread portal. Plan limits are enforced by The Better Thread service, not this plugin.', 'betterthread' ); ?></p>
 
 			<form method="post" action="options.php">
 				<?php settings_fields( 'betterthread_settings_group' ); ?>
@@ -87,7 +87,7 @@ final class Betterthread_Admin {
 						<td>
 							<label>
 								<input type="checkbox" name="<?php echo esc_attr( Betterthread_Settings::OPTION_KEY ); ?>[enabled]" value="1" <?php checked( $settings['enabled'] ); ?> />
-								<?php echo esc_html__( 'Score comments with BetterThread', 'betterthread' ); ?>
+								<?php echo esc_html__( 'Score comments with The Better Thread', 'betterthread' ); ?>
 							</label>
 						</td>
 					</tr>
@@ -126,7 +126,7 @@ final class Betterthread_Admin {
 
 			<?php if ( is_array( $policy ) ) : ?>
 				<h2><?php echo esc_html__( 'Current policy', 'betterthread' ); ?></h2>
-				<p class="description"><?php echo esc_html__( 'Read from GET /v1/policies. Change thresholds and shadow mode in the BetterThread portal.', 'betterthread' ); ?></p>
+				<p class="description"><?php echo esc_html__( 'Read from GET /v1/policies. Change thresholds and shadow mode in The Better Thread portal.', 'betterthread' ); ?></p>
 				<pre class="betterthread-policy"><?php echo esc_html( wp_json_encode( $policy, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></pre>
 			<?php endif; ?>
 
@@ -197,7 +197,7 @@ final class Betterthread_Admin {
 		foreach ( $notices as $notice ) {
 			printf(
 				'<div class="notice notice-warning is-dismissible"><p><strong>%1$s</strong> %2$s</p></div>',
-				esc_html__( 'BetterThread:', 'betterthread' ),
+				esc_html__( 'The Better Thread:', 'betterthread' ),
 				esc_html(
 					sprintf(
 						/* translators: 1: error code, 2: message */
@@ -215,7 +215,7 @@ final class Betterthread_Admin {
 	 * @return array<string,string>
 	 */
 	public function comments_columns( array $columns ): array {
-		$columns['betterthread_score'] = __( 'BetterThread', 'betterthread' );
+		$columns['betterthread_score'] = __( 'The Better Thread', 'betterthread' );
 		return $columns;
 	}
 

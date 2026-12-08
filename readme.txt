@@ -1,8 +1,8 @@
 === The Better Thread Comment Scoring ===
-Contributors: danny@thebetterthread.com
+Contributors: betterthread
 Tags: comments, moderation, quality, coaching
 Requires at least: 6.4
-Tested up to: 6.8
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 0.1.14
 License: GPLv2 or later
@@ -25,6 +25,8 @@ Setup mirrors Akismet: install the plugin, paste your API key and API base URL f
 
 This plugin supports native WordPress comments only. Third-party comment systems (wpDiscuz, Jetpack Comments) are out of scope for this release.
 
+This plugin requires a The Better Thread account. When scoring, it sends the comment text and the post text (`commentText` and `contextText`) to The Better Thread API. See the [Privacy Policy](https://www.thebetterthread.com/privacy) and [Terms](https://www.thebetterthread.com/terms).
+
 == Installation ==
 
 = Hosted WordPress =
@@ -34,8 +36,8 @@ Use this when the site is on WordPress.com or another host, and you install plug
 1. Open Plugins → Add New → Upload Plugin.
 2. Choose the plugin zip and click Install Now.
 3. Activate the plugin through the **Plugins** menu in WordPress.
-3. Paste the API base URL and API key, which are displayed in your Better Thread account portal.
-4. Use Test connection to confirm the key works.
+4. Paste the API base URL and API key, which are displayed in your Better Thread account portal.
+5. Use Test connection to confirm the key works.
 
 = Local WordPress =
 

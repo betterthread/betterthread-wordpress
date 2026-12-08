@@ -12,12 +12,14 @@ fi
 
 SRC="$MONOREPO/packages/widget/src"
 DEST="$ROOT/assets/widget"
+WIDGET_JS="$DEST/betterthread-widget.js"
 
 mkdir -p "$DEST/src"
 rm -f "$DEST/src"/*
 cp "$SRC"/*.ts "$SRC"/*.css "$DEST/src/"
 rm -f "$DEST/src"/*.test.ts
 cp "$SRC/widget.css" "$DEST/betterthread-widget.css"
+cp "$MONOREPO/packages/widget/LICENSE" "$DEST/LICENSE"
 
 (
   cd "$MONOREPO"
@@ -25,9 +27,15 @@ cp "$SRC/widget.css" "$DEST/betterthread-widget.css"
     --bundle \
     --format=iife \
     --global-name=BetterThreadWidget \
-    --outfile="$DEST/betterthread-widget.js" \
+    --outfile="$WIDGET_JS" \
     --platform=browser \
     --target=es2020
 )
+
+{
+  printf '%s\n' '// Built from assets/widget/src by scripts/sync-widget.sh.'
+  cat "$WIDGET_JS"
+} > "$WIDGET_JS.tmp"
+mv "$WIDGET_JS.tmp" "$WIDGET_JS"
 
 echo "Synced widget into $DEST"

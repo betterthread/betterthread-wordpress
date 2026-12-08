@@ -61,7 +61,7 @@ final class Betterthread_Score_Proxy {
 		}
 
 		$params       = $request->get_json_params();
-		$comment_text = isset( $params['commentText'] ) && is_string( $params['commentText'] ) ? Betterthread_Text::plain( $params['commentText'] ) : '';
+		$comment_text = isset( $params['commentText'] ) && is_string( $params['commentText'] ) ? Betterthread_Text::comment_for_api( $params['commentText'] ) : '';
 		$context_id   = isset( $params['contextId'] ) ? (string) $params['contextId'] : '';
 
 		if ( $comment_text === '' || $context_id === '' ) {

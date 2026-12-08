@@ -16,6 +16,7 @@ final class Betterthread_Admin {
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_init', array( $this, 'add_privacy_policy' ) );
 		add_action( 'admin_notices', array( $this, 'render_notices' ) );
 		add_action( 'admin_post_betterthread_test_connection', array( $this, 'handle_test_connection' ) );
 		add_filter( 'manage_edit-comments_columns', array( $this, 'comments_columns' ) );
@@ -42,6 +43,28 @@ final class Betterthread_Admin {
 			'manage_options',
 			'betterthread',
 			array( $this, 'render_settings_page' )
+		);
+	}
+
+	public function add_privacy_policy(): void {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+
+		$content  = '<p>';
+		$content .= sprintf(
+			/* translators: 1: comment text field name, 2: post text field name, 3: privacy policy URL, 4: terms URL */
+			__( 'This plugin requires a The Better Thread account. When scoring a comment, and again when a public comment is indexed, it sends the comment text (%1$s) and the post text (%2$s) to The Better Thread. See the <a href="%3$s">privacy policy</a> and <a href="%4$s">terms</a>.', 'betterthread' ),
+			'commentText',
+			'contextText',
+			esc_url( 'https://www.thebetterthread.com/privacy' ),
+			esc_url( 'https://www.thebetterthread.com/terms' )
+		);
+		$content .= '</p>';
+
+		wp_add_privacy_policy_content(
+			__( 'The Better Thread Comment Scoring', 'betterthread' ),
+			wp_kses_post( $content )
 		);
 	}
 

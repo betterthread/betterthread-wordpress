@@ -1,3 +1,4 @@
+// Built from assets/widget/src by scripts/sync-widget.sh.
 "use strict";
 var BetterThreadWidget = (() => {
   var __defProp = Object.defineProperty;

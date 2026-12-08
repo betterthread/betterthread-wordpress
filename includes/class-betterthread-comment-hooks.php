@@ -38,7 +38,7 @@ final class Betterthread_Comment_Hooks {
 		}
 
 		// wp_new_comment() passes slashed data into this filter. The widget score was not slashed.
-		$content = isset( $commentdata['comment_content'] ) ? Betterthread_Text::plain( wp_unslash( (string) $commentdata['comment_content'] ) ) : '';
+		$content = isset( $commentdata['comment_content'] ) ? Betterthread_Text::comment_for_api( wp_unslash( (string) $commentdata['comment_content'] ) ) : '';
 		$post_id = isset( $commentdata['comment_post_ID'] ) ? absint( $commentdata['comment_post_ID'] ) : 0;
 		if ( $content === '' || $post_id <= 0 ) {
 			return $commentdata;

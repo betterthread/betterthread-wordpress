@@ -134,7 +134,7 @@ final class Betterthread_Comment_Index {
 			return;
 		}
 
-		$comment_text = Betterthread_Text::plain( (string) $comment->comment_content );
+		$comment_text = Betterthread_Text::comment_for_api( (string) $comment->comment_content );
 		if ( $comment_text === '' ) {
 			return;
 		}

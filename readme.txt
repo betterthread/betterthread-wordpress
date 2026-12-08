@@ -1,4 +1,4 @@
-=== The Better Thread Comment Scoring ===
+=== The Better Thread: Comment Scoring ===
 Contributors: betterthread
 Tags: comments, moderation, quality, coaching
 Requires at least: 6.4
@@ -91,7 +91,7 @@ Comments still publish (fail open). Site administrators see a notice in wp-admin
 * Place Post anyway beside the native Comment button on warning outcomes.
 
 = 0.1.6 =
-* Plugin name is The Better Thread Comment Scoring.
+* Plugin name is The Better Thread: Comment Scoring.
 
 = 0.1.5 =
 * Reuse the widget score when the comment is posted. WordPress slash-escapes quotes before the submit check, which was causing a second score.
@@ -138,8 +138,9 @@ Fixes missing padding inside Jetpack Comments forms.
 Comment form padding, Post anyway next to Comment, and no duplicate Post again.
 
 = 0.1.6 =
-The plugin name is The Better Thread Comment Scoring.
+The plugin name is The Better Thread: Comment Scoring.
 
 == Screenshots ==
 
 1. Settings screen with the API base URL, API key, and Test connection.
+2. Coaching UI showing originality failure with criteria set to advisory.

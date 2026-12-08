@@ -38,8 +38,8 @@ final class Betterthread_Admin {
 
 	public function add_menu(): void {
 		add_options_page(
-			__( 'The Better Thread Comment Scoring', 'betterthread' ),
-			__( 'The Better Thread Comment Scoring', 'betterthread' ),
+			__( 'The Better Thread: Comment Scoring', 'betterthread' ),
+			__( 'The Better Thread: Comment Scoring', 'betterthread' ),
 			'manage_options',
 			'betterthread',
 			array( $this, 'render_settings_page' )
@@ -63,7 +63,7 @@ final class Betterthread_Admin {
 		$content .= '</p>';
 
 		wp_add_privacy_policy_content(
-			__( 'The Better Thread Comment Scoring', 'betterthread' ),
+			__( 'The Better Thread: Comment Scoring', 'betterthread' ),
 			wp_kses_post( $content )
 		);
 	}
@@ -99,7 +99,7 @@ final class Betterthread_Admin {
 		}
 		?>
 		<div class="wrap betterthread-settings">
-			<h1><?php echo esc_html__( 'The Better Thread Comment Scoring', 'betterthread' ); ?></h1>
+			<h1><?php echo esc_html__( 'The Better Thread: Comment Scoring', 'betterthread' ); ?></h1>
 			<p><?php echo esc_html__( 'Score and coach native WordPress comments. Paste your site API key from The Better Thread portal. Plan limits are enforced by The Better Thread service, not this plugin.', 'betterthread' ); ?></p>
 
 			<form method="post" action="options.php">

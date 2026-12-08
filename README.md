@@ -1,4 +1,4 @@
-# The Better Thread Comment Scoring
+# The Better Thread: Comment Scoring
 
 GPLv2-or-later WordPress plugin that wraps the MIT [The Better Thread coaching widget](https://github.com/betterthread/betterthread/tree/main/packages/widget) and calls The Better Thread `/v1` API from PHP.
 

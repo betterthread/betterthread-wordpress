@@ -130,7 +130,10 @@ final class Betterthread_Comment_Index {
 		}
 
 		$post = get_post( (int) $comment->comment_post_ID );
-		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status ) {
+		if ( ! $post instanceof WP_Post || ! is_post_publicly_viewable( $post ) ) {
+			return;
+		}
+		if ( '' !== $post->post_password && ! current_user_can( 'moderate_comments' ) && ! wp_doing_cron() && post_password_required( $post ) ) {
 			return;
 		}
 

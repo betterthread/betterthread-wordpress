@@ -33,7 +33,8 @@ final class Betterthread_Score_Proxy {
 	}
 
 	/**
-	 * Public form may call this; require a valid WP REST nonce.
+	 * Public form may call this; require a valid WP REST nonce and verify
+	 * the visitor is allowed to view and comment on the target post.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 */
@@ -42,7 +43,43 @@ final class Betterthread_Score_Proxy {
 		if ( ! is_string( $nonce ) || $nonce === '' ) {
 			$nonce = $request->get_param( '_wpnonce' );
 		}
-		return is_string( $nonce ) && wp_verify_nonce( $nonce, 'wp_rest' ) !== false;
+		if ( ! is_string( $nonce ) || wp_verify_nonce( $nonce, 'wp_rest' ) === false ) {
+			return false;
+		}
+
+		if ( get_option( 'comment_registration' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+
+		$params     = $request->get_json_params();
+		$context_id = isset( $params['contextId'] ) ? absint( $params['contextId'] ) : 0;
+		if ( $context_id <= 0 ) {
+			return false;
+		}
+
+		$post = get_post( $context_id );
+		return $this->can_score_post( $post );
+	}
+
+	/**
+	 * Check whether the current visitor may trigger scoring for a post.
+	 *
+	 * @param mixed $post Post object or null.
+	 */
+	private function can_score_post( $post ): bool {
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+		if ( ! is_post_publicly_viewable( $post ) ) {
+			return false;
+		}
+		if ( post_password_required( $post ) ) {
+			return false;
+		}
+		if ( ! comments_open( $post ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -76,7 +113,7 @@ final class Betterthread_Score_Proxy {
 
 		$post_id = absint( $context_id );
 		$post    = get_post( $post_id );
-		if ( ! $post instanceof WP_Post || $post->post_status !== 'publish' ) {
+		if ( ! $this->can_score_post( $post ) ) {
 			return new WP_REST_Response(
 				array(
 					'code'    => 'invalid-context',

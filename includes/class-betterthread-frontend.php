@@ -26,7 +26,7 @@ final class Betterthread_Frontend {
 		}
 
 		$post_id = get_queried_object_id();
-		if ( $post_id <= 0 ) {
+		if ( $post_id <= 0 || post_password_required( $post_id ) ) {
 			return;
 		}
 

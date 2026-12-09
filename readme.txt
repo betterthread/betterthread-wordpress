@@ -4,7 +4,7 @@ Tags: comments, moderation, quality, coaching
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.14
+Stable tag: 0.1.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,9 @@ Comments still publish (fail open). Site administrators see a notice in wp-admin
 
 == Changelog ==
 
+= 0.1.15 =
+* Restrict the score REST endpoint to publicly viewable posts with open comments, and require post password access on password-protected posts.
+
 = 0.1.14 =
 * Remove comment-edit scoring. Frontend Edit is an admin/moderator control, not a commenter path.
 
@@ -112,6 +115,9 @@ Comments still publish (fail open). Site administrators see a notice in wp-admin
 * Initial release: settings, score proxy, coaching widget, submit enforcement, scores column.
 
 == Upgrade Notice ==
+
+= 0.1.15 =
+Restricts comment scoring to accessible posts with open comments, including password-protected post checks.
 
 = 0.1.14 =
 Removes unused comment-edit scoring.

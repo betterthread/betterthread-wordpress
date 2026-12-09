@@ -3,7 +3,7 @@
  * Plugin Name:       The Better Thread: Comment Scoring
  * Plugin URI:        https://github.com/betterthread/betterthread-wordpress
  * Description:       Score and coach WordPress comments for quality and safety via The Better Thread API.
- * Version:           0.1.14
+ * Version:           0.1.15
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            The Better Thread
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BETTERTHREAD_VERSION', '0.1.14' );
+define( 'BETTERTHREAD_VERSION', '0.1.15' );
 define( 'BETTERTHREAD_PLUGIN_FILE', __FILE__ );
 define( 'BETTERTHREAD_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BETTERTHREAD_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
